@@ -7,18 +7,7 @@
 <title>نوا مارکت | فروشگاه محصولات دیجیتال</title>
 <link rel="icon" type="image/svg+xml" href="assets/art/mark.svg">
 <link rel="preload" href="assets/fonts/nova-fa.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="assets/store.css"><script>
-(function(){
-  var realFetch = window.fetch.bind(window);
-  window.fetch = function(input, init){
-    var url = typeof input === 'string' ? input : (input && input.url) || '';
-    if (url.indexOf('/api/bootstrap') !== -1) return realFetch('assets/bootstrap-preview.json', {cache:'no-store'});
-    if (url.indexOf('/api/session') !== -1) return Promise.resolve(new Response(JSON.stringify({user:null,csrfToken:'preview'}),{headers:{'Content-Type':'application/json'}}));
-    if (url.indexOf('/api/') !== -1) return Promise.resolve(new Response(JSON.stringify({error:'این نسخهٔ پیش‌نمایش عمومی است؛ ثبت سفارش و ورود در نسخهٔ سروری فعال می‌شود.'}),{status:503,headers:{'Content-Type':'application/json'}}));
-    return realFetch(input, init);
-  };
-})();
-</script><script defer src="assets/app.js"></script>
+<link rel="stylesheet" href="assets/store.css?v=1.1.2"><script defer src="assets/app.js?v=1.1.2"></script>
 </head>
 <body><a class="skip" href="#main">پرش به محتوای اصلی</a>
 <div id="shell-head"></div><main id="main" class="wrap main" tabindex="-1"><div class="loading" role="status">در حال بارگذاری فروشگاه…</div></main>
