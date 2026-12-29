@@ -192,13 +192,44 @@ function startingPlan(p) {
         ? variants.filter(v=>v.group==='بسته‌های پایه') : variants;
     return plans.reduce((best,v)=>!best||v.price<best.price?v:best,null);
 }
+// Keep the highlight on the nearest edge, even when the pointer is near the middle.
+function edgeLight(tile) {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let frame=0, x, y;
+    function paint(){
+        frame=0;
+        if (!tile.isConnected || motion.matches) return;
+        const rect=tile.getBoundingClientRect();
+        const u=(x-rect.left)/rect.width-.5, v=(y-rect.top)/rect.height-.5;
+        const distance=Math.max(.15,Math.abs(u),Math.abs(v));
+        tile.style.setProperty('--beam-x',(50+50*u/distance)+'%');
+        tile.style.setProperty('--beam-y',(50+50*v/distance)+'%');
+        tile.style.setProperty('--drift-x',(u*7)+'px');
+        tile.style.setProperty('--drift-y',(v*6)+'px');
+        tile.classList.add('tracking');
+    }
+    function clear(){
+        cancelAnimationFrame(frame);
+        frame=0;
+        tile.classList.remove('tracking');
+    }
+    tile.addEventListener('pointermove',e=>{
+        if (e.pointerType==='touch'||motion.matches) return;
+        x=e.clientX;
+        y=e.clientY;
+        if (!frame) frame=requestAnimationFrame(paint);
+    });
+    tile.addEventListener('pointerleave',clear);
+    tile.addEventListener('pointercancel',clear);
+    return tile;
+}
 function productCard(p) {
     const target=p.offer || startingPlan(p);
     const href = p.offer ? '#/'+productPath(p)+'?variant='+enc(target.id) : '/'+productPath(p);
-    return D('a',{class:'itemcard product-tile',href,'data-testid':'product-card'},
+    return edgeLight(D('a',{class:'itemcard product-tile',href,'data-testid':'product-card'},
         E('div','cardimage',artwork(p),discounted(target) && E('span','discount',fmt(Math.round(100*(1-target.price/target.listPrice)))+'٪ تخفیف')),
         E('div','cardinfo',D('h3',{},p.name),E('span','purpose',p.offer?.name || brandOf(p)?.[1] || catName(p))),
-        E('div','cardfoot',target ? D('span',{},D('small',{},db.settings.demoCatalog ? (p.offer?'قیمت نمونه':'نمونه از') : (p.offer?'قیمت':'شروع از')),priceTag(target)):tag('ناموجود'),I('arrow')));
+        E('div','cardfoot',target ? D('span',{},D('small',{},db.settings.demoCatalog ? (p.offer?'قیمت نمونه':'نمونه از') : (p.offer?'قیمت':'شروع از')),priceTag(target)):tag('ناموجود'),I('arrow'))));
 }
 function collection(kind) {
     if (kind==='sale') return db.products.flatMap(p=>visibleVariants(p).filter(discounted).map(offer=>({...p,offer})));
@@ -219,14 +250,6 @@ function serviceGuide() {
         ['ticket','پشتیبانی تیکتی','گفت‌وگو با فروشگاه','tickets'],
         ['note','ضمانت و بازگشت وجه','بررسی شرایط هر بسته','terms']
     ].map(([ic,title,desc,url])=>A([I(ic),D('div',{},D('strong',{},title),D('small',{},desc))],url)));
-}
-function constellation() {
-    const nodes=db.products.filter(brandOf).slice(0,4);
-    return D('div',{class:'cosmos','aria-hidden':'true'},
-        E('i','ring outer'),E('i','ring middle'),E('i','ring inner'),
-        D('img',{src:'assets/art/mark.svg',alt:'',class:'core'}),
-        nodes.map((p,i)=>E('span','satellite sat'+i,logo(p))),
-        [1,2,3,4,5].map(i=>E('span','twinkle t'+i,'✦')));
 }
 function planDetails(v) {
     const facts=[['نوع دسترسی',v.accessType],['مدت اعتبار',v.duration],['زمان تحویل',v.delivery],['ضمانت',v.warranty]];
@@ -263,15 +286,14 @@ function home() {
         else go('catalog?q=' + enc(q.value.trim()));
     }},q,D('button',{type:'submit',class:'button primary','aria-label':'جستجو'},I('search')));
     return D('div', {}, E('section', 'hero compact', E('div', 'hero-copy',
-        E('div','kicker',I('spark'),'نوا مارکت  /  فروشگاه دیجیتال'),
-        D('h1', {}, 'خرید اشتراک و ',D('span',{},'اعتبار دیجیتال')), search,
-        E('div','quicklinks', ai && A('اشتراک‌های هوش مصنوعی ←','catalog?category='+enc(ai.id)), A('راهنمای خرید','faq'),A('تخفیف‌ها','sale'))),
-        constellation()),
+        D('h1', {}, 'خرید اشتراک و اعتبار دیجیتال'), search,
+        E('div','quicklinks', ai && A('اشتراک‌های هوش مصنوعی ←','catalog?category='+enc(ai.id)), A('راهنمای خرید','faq'))),
+        D('img', { src: 'assets/art/atelier.svg', alt: '', class: 'hero-art', width: 640, height: 410 })),
         showcase(picks.slice(0, 8),'محصولات پیشنهادی',A('همه محصولات ←', 'catalog', 'textlink')),
-        serviceGuide(),
-        collection('sale').length>0 && showcase(collection('sale').slice(0,8),'بسته‌های تخفیف‌دار',A('همه تخفیف‌ها ←','sale','textlink')),
         collection('best').length>0 && showcase(collection('best'),'پرفروش‌ها',A('مشاهده همه ←','best','textlink')),
-        db.categories.length > 0 && E('section', 'section', sect('دسته‌بندی محصولات', null, A('همه محصولات ←','catalog','textlink')), E('div', 'catgrid', db.categories.map(c => A([E('span','category-symbol',c.icon||'◇'), c.name, E('span', 'chev', '‹')], 'catalog?category=' + enc(c.id), 'catcard')))), db.articles.length > 0 && E('section', 'section', sect('از مجله', 'راهنماهای خواندنی پیش از انتخاب', A('همه مطالب ←', 'blog', 'textlink')), E('div', 'cards', db.articles.slice(0, 4).map(articleCard)))); }
+        db.categories.length > 0 && E('section', 'section', sect('از کدام دسته شروع می‌کنی؟', null, A('همه محصولات ←','catalog','textlink')), E('div', 'catgrid', db.categories.map(c => A([E('span','category-symbol',c.icon||'◇'), c.name, E('span', 'chev', '‹')], 'catalog?category=' + enc(c.id), 'catcard')))), serviceGuide(),
+        collection('sale').length>0 && showcase(collection('sale').slice(0,8),'بسته‌های تخفیف‌دار',A('همه تخفیف‌ها ←','sale','textlink')),
+        db.articles.length > 0 && E('section', 'section', sect('از مجله', 'راهنماهای خواندنی پیش از انتخاب', A('همه مطالب ←', 'blog', 'textlink')), E('div', 'cards', db.articles.slice(0, 4).map(articleCard)))); }
 function matchesProduct(p, query) {
     const terms=norm(query).split(/\s+/);
     const content=norm([p.name,p.description,catName(p),...(brandOf(p)?.[2]||[]),...visibleVariants(p).map(v=>v.name)].join(' '));
