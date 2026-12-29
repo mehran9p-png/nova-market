@@ -28,7 +28,7 @@ const info = t => E('div', 'info', t), loading = () => D('div', { class: 'loadin
 const crumbs = (...xs) => D('nav', { class: 'crumb', 'aria-label': 'مسیر صفحه' }, A('خانه', 'home'), xs.map((x, i) => [' / ', Array.isArray(x) ? A(x[0], x[1]) : D('span', { 'aria-current': i === xs.length - 1 ? 'page' : null }, x)]));
 const statuses = { pending_payment: 'در انتظار پرداخت', paid: 'پرداخت شده', processing: 'در حال آماده‌سازی', fulfilled: 'تحویل شده', cancelled: 'لغو شده', open: 'باز', answered: 'پاسخ داده شده', closed: 'بسته', pending: 'در انتظار بررسی', approved: 'تأییدشده', rejected: 'ردشده' };
 const status = x => E('span', 'status ' + (['paid', 'fulfilled', 'approved'].includes(x) ? 'good' : x === 'cancelled' ? 'bad' : 'wait'), statuses[x] || x || '—');
-let db = { settings: { brand: 'نوا مارکت' }, categories: [], products: [], articles: [], user: null, csrfToken: '' }, cart = [], epoch = 0, timer, theme = 'dark', backTo = 'account', checkoutBusy = false;
+let db = { settings: { brand: 'نوا مارکت' }, categories: [], products: [], articles: [], user: null, csrfToken: '' }, cart = [], epoch = 0, timer, theme = 'dark', backTo = 'account', checkoutBusy = false, previewMode = false;
 const MAIN = $('#main'), dlg = $('#dialog');
 dlg.className = 'dialog';
 const readLocal = (k, d) => { try {
@@ -95,7 +95,7 @@ function shell() {
 }
 
 /* Same-origin API, form and accessible feedback helpers */
-async function request(path, method = 'GET', body) { let h = { Accept: 'application/json' }; if (method !== 'GET') {
+async function request(path, method = 'GET', body) { if (previewMode) { if (method === 'GET' && /^products\/[^/]+\/reviews/.test(path)) return { reviews: [], hasMore: false }; throw Error('این نسخه پیش‌نمایش عمومی فروشگاه است؛ ورود، ثبت سفارش و پرداخت در نسخهٔ نهایی فعال می‌شود.'); } let h = { Accept: 'application/json' }; if (method !== 'GET') {
     h['Content-Type'] = 'application/json';
     h['X-CSRF-Token'] = db.csrfToken;
 } let r; try {
@@ -131,7 +131,7 @@ catch {
     throw er;
 } if (data.csrfToken)
     db.csrfToken = data.csrfToken; return data; }
-async function refresh() { db = await request('bootstrap'); shell(); return db; }
+async function refresh() { try { db = await request('bootstrap'); } catch (e) { let r = await fetch('assets/bootstrap-preview.json', { cache: 'no-store' }); if (!r.ok) throw e; let data = await r.json(); if (!Array.isArray(data.products) || !Array.isArray(data.categories) || !data.settings) throw e; previewMode = true; db = data; } shell(); return db; }
 function errorBox(e, fn) { return E('div', 'error', D('p', {}, e.message || 'خطای نامشخص'), fn && btn('تلاش دوباره', fn, 'secondary')); }
 const formErr = f => { let e = f.querySelector('.formerr'); if (!e) {
     e = D('div', { class: 'formerr', role: 'alert' });
@@ -225,7 +225,7 @@ function edgeLight(tile) {
 }
 function productCard(p) {
     const target=p.offer || startingPlan(p);
-    const href = p.offer ? '#/'+productPath(p)+'?variant='+enc(target.id) : '/'+productPath(p);
+    const href = p.offer ? '#/'+productPath(p)+'?variant='+enc(target.id) : (previewMode ? '#/' : '/')+productPath(p);
     return edgeLight(D('a',{class:'itemcard product-tile',href,'data-testid':'product-card'},
         E('div','cardimage',artwork(p),discounted(target) && E('span','discount',fmt(Math.round(100*(1-target.price/target.listPrice)))+'٪ تخفیف')),
         E('div','cardinfo',D('h3',{},p.name),E('span','purpose',p.offer?.name || brandOf(p)?.[1] || catName(p))),
@@ -752,7 +752,7 @@ catch (e) {
 } if (opts.focus !== false)
     MAIN.focus({ preventScroll: true }); if (opts.scroll !== false)
     window.scrollTo({ top: 0, behavior: 'instant' }); }
-window.addEventListener('hashchange', () => { if (location.pathname !== '/' && location.hash.startsWith('#/'))
+window.addEventListener('hashchange', () => { if (!previewMode && location.pathname !== '/' && location.hash.startsWith('#/'))
     history.replaceState(null, '', '/' + location.hash); render(); });
 document.querySelector('.skip').addEventListener('click', e => { e.preventDefault(); MAIN.focus(); MAIN.scrollIntoView(); });
 window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
